@@ -18,11 +18,11 @@ export function useNavigation() {
           icon: 'lucide:server',
           to: '/services',
         },
-        {
-          label: 'AI Assistant (Demo)',
-          icon: 'lucide:bot-message-square',
-          to: '/ai',
-        },
+        // {
+        //   label: 'AI Assistant (Demo)',
+        //   icon: 'lucide:bot-message-square',
+        //   to: '/ai',
+        // },
         {
           label: 'Database Services',
           icon: 'lucide:database',
