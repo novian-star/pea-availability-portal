@@ -27,9 +27,6 @@ export default defineNuxtConfig({
     substationSheetId: process.env.SUBSTATION_SHEET_ID,
     allowedOrigins: process.env.ALLOWED_ORIGINS,
 
-    authenticationAppsScriptUrl: process.env.AUTHENTICATION_APPS_SCRIPT_URL,
-    authenticationAppsScriptKey: process.env.AUTHENTICATION_APPS_SCRIPT_KEY,
-
     public: {
       // DEPRECATED: Use the notice system in admin panel instead
       // These environment variables are kept for backward compatibility only

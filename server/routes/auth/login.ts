@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
 import { schemas } from '~~/server/database';
-import { useAuthenticationAppsScriptService } from '~~/server/services/auth';
 
 type ResultUser = {
   sub: string;
@@ -38,78 +37,54 @@ type ResultTokens = {
   id_token: string;
 };
 
-export default defineLazyEventHandler(() => {
-  const { authenticationAppsScriptUrl, authenticationAppsScriptKey } =
-    useRuntimeConfig();
-  if (!authenticationAppsScriptUrl) {
-    throw new Error('Authentication Sheet ID is not defined in runtime config');
-  }
-  if (!authenticationAppsScriptKey) {
-    throw new Error(
-      'Authentication Apps Script Key is not defined in runtime config',
-    );
-  }
+export default defineOAuthKeycloakEventHandler({
+  config: {
+    scope: ['openid', 'profile', 'email'],
+  },
+  onSuccess: async (event, result) => {
+    const resultUser = result.user as ResultUser;
+    const resultTokens = result.tokens as ResultTokens;
 
-  const authenticationAppsScriptService = useAuthenticationAppsScriptService({
-    appsScriptUrl: authenticationAppsScriptUrl,
-    appsScriptKey: authenticationAppsScriptKey,
-  });
+    const upsertedUser = await upsertUser(resultUser);
 
-  return defineOAuthKeycloakEventHandler({
-    config: {
-      scope: ['openid', 'profile', 'email'],
-    },
-    onSuccess: async (event, result) => {
-      const resultUser = result.user as ResultUser;
-      const resultTokens = result.tokens as ResultTokens;
-
-      const upsertedUser = await upsertUser(resultUser);
-
-      const token = await authenticationAppsScriptService.generateToken(
-        upsertedUser.id,
-        resultTokens.refresh_expires_in,
-      );
-
-      await setUserSession(
-        event,
-        {
-          user: {
-            id: upsertedUser.id,
-            subjectId: upsertedUser.subjectId,
-            employeeId: upsertedUser.employeeId,
-            name: upsertedUser.name,
-            email: upsertedUser.email,
-            department: upsertedUser.department,
-            position: upsertedUser.position,
-            isAdmin: upsertedUser.isAdmin,
-            isSuperAdmin: upsertedUser.isSuperAdmin,
-            token,
-          },
+    await setUserSession(
+      event,
+      {
+        user: {
+          id: upsertedUser.id,
+          subjectId: upsertedUser.subjectId,
+          employeeId: upsertedUser.employeeId,
+          name: upsertedUser.name,
+          email: upsertedUser.email,
+          department: upsertedUser.department,
+          position: upsertedUser.position,
+          isAdmin: upsertedUser.isAdmin,
+          isSuperAdmin: upsertedUser.isSuperAdmin,
         },
-        {
-          maxAge: resultTokens.refresh_expires_in,
-        },
-      );
-
-      await logAction(upsertedUser.id, 'ลงชื่อเข้าใช้ระบบ');
-
-      setCookie(event, 'id_token', resultTokens.id_token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'lax',
+      },
+      {
         maxAge: resultTokens.refresh_expires_in,
-      });
+      },
+    );
 
-      sendRedirect(event, '/');
-    },
-    onError: async (_event, error) => {
-      console.error('Login failed:', error);
-      throw createError({
-        statusCode: 401,
-        statusMessage: 'Unauthorized',
-      });
-    },
-  });
+    await logAction(upsertedUser.id, 'ลงชื่อเข้าใช้ระบบ');
+
+    setCookie(event, 'id_token', resultTokens.id_token, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      maxAge: resultTokens.refresh_expires_in,
+    });
+
+    sendRedirect(event, '/');
+  },
+  onError: async (_event, error) => {
+    console.error('Login failed:', error);
+    throw createError({
+      statusCode: 401,
+      statusMessage: 'Unauthorized',
+    });
+  },
 });
 
 async function upsertUser(user: ResultUser) {
